@@ -1,0 +1,17 @@
+{
+  "name": "muse-synther-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "install:all": "npm install --prefix frontend && npm install"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  },
+  "dependencies": {
+    "muse-synther-desktop": "file:"
+  }
+}

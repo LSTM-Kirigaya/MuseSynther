@@ -1,0 +1,29 @@
+# 旧版 Tauri 目录（已迁移至 app/desktop/src-tauri，可手动删除）
+/src-tauri/
+
+# Dependencies
+node_modules/
+app/desktop/frontend/node_modules/
+app/desktop/node_modules/
+
+# Build / dist
+app/desktop/frontend/dist/
+app/desktop/src-tauri/target/
+app/desktop/src-tauri/gen/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs / env
+*.log
+.env
+.env.local
+.env.*.local
+
+# Tauri / Rust
+app/desktop/src-tauri/WixTools/

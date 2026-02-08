@@ -1,0 +1,11 @@
+{
+  "name": "muse-synther",
+  "private": true,
+  "version": "0.1.0",
+  "description": "游戏语音包合成软件",
+  "scripts": {
+    "dev": "npm run dev --prefix app/desktop",
+    "build": "npm run build --prefix app/desktop",
+    "install:all": "npm run install:all --prefix app/desktop"
+  }
+}

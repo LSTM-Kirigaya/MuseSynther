@@ -1,0 +1,78 @@
+mod model_manager;
+mod tts_service;
+
+use model_manager::{check_models, download_all_models, ModelStatus};
+use std::path::PathBuf;
+use tauri::Manager;
+
+/// 获取应用使用的模型目录（持久化）
+fn get_model_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
+    let dir = base.join("MuseSynther").join("models");
+    if !dir.exists() {
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    }
+    Ok(dir)
+}
+
+#[tauri::command]
+fn check_models_command(app: tauri::AppHandle) -> Result<ModelStatus, String> {
+    let dir = get_model_dir(&app)?;
+    Ok(check_models(&dir))
+}
+
+#[tauri::command]
+fn download_models_command(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = get_model_dir(&app)?;
+    download_all_models(&dir)
+}
+
+#[tauri::command]
+fn get_model_dir_command(app: tauri::AppHandle) -> Result<String, String> {
+    let dir = get_model_dir(&app)?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
+/// 合成语音：text + 参考音频路径 + 参考文本。返回 base64 编码的 WAV。
+#[tauri::command]
+fn synthesize_command(
+    app: tauri::AppHandle,
+    text: String,
+    ref_audio_path: String,
+    ref_text: String,
+) -> Result<String, String> {
+    let model_dir = get_model_dir(&app)?;
+    tts_service::synthesize_once(&model_dir, &text, PathBuf::from(ref_audio_path).as_path(), &ref_text)
+}
+
+/// 使用 .qvoice 文件合成
+#[tauri::command]
+fn synthesize_with_voice_command(
+    app: tauri::AppHandle,
+    text: String,
+    voice_path: String,
+) -> Result<String, String> {
+    let model_dir = get_model_dir(&app)?;
+    tts_service::synthesize_with_voice_once(&model_dir, &text, PathBuf::from(voice_path).as_path())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .setup(|_app| Ok(()))
+        .invoke_handler(tauri::generate_handler![
+            check_models_command,
+            download_models_command,
+            get_model_dir_command,
+            synthesize_command,
+            synthesize_with_voice_command,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
