@@ -27,3 +27,5 @@ Thumbs.db
 
 # Tauri / Rust
 app/desktop/src-tauri/WixTools/
+# TTS 集成测试生成的音频（运行 run_tts_test.ps1 成功时写入）
+app/desktop/src-tauri/output_synthesis.wav

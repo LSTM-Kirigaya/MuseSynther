@@ -43,3 +43,64 @@ pub fn synthesize_with_voice_once(
     qwen3_tts::cleanup();
     Ok(base64::engine::general_purpose::STANDARD.encode(&bytes))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// 测试用模型目录：环境变量 MUSE_SYNTHER_MODEL_DIR 或仓库内 tts-models-setup/models
+    fn test_model_dir() -> Option<PathBuf> {
+        std::env::var("MUSE_SYNTHER_MODEL_DIR")
+            .ok()
+            .map(PathBuf::from)
+            .filter(|p| p.exists())
+            .or_else(crate::model_manager::resolve_model_dir)
+    }
+
+    /// 仅当模型目录就绪时测试 TtsEngine 加载
+    #[test]
+    fn tts_engine_load_from_models_dir() {
+        let dir = match test_model_dir() {
+            Some(d) => d,
+            None => return,
+        };
+        if !crate::model_manager::check_models(&dir).ready {
+            return;
+        }
+        qwen3_tts::load_backends();
+        qwen3_tts::init_backend();
+        let result = TtsEngine::load(&dir);
+        let _ = qwen3_tts::cleanup();
+        if let Err(e) = result {
+            panic!("TtsEngine::load 失败: {}", e);
+        }
+    }
+
+    /// 测试语音合成：需设置 MUSE_SYNTHER_MODEL_DIR 与 MUSE_SYNTHER_REF_AUDIO（及可选 MUSE_SYNTHER_REF_TEXT）
+    #[test]
+    fn tts_synthesize_returns_base64_wav() {
+        let dir = match test_model_dir() {
+            Some(d) => d,
+            None => return,
+        };
+        if !crate::model_manager::check_models(&dir).ready {
+            return;
+        }
+        let ref_audio = std::env::var("MUSE_SYNTHER_REF_AUDIO")
+            .ok()
+            .map(PathBuf::from)
+            .filter(|p| p.exists());
+        let ref_audio = match ref_audio {
+            Some(p) => p,
+            None => return,
+        };
+        let ref_text = std::env::var("MUSE_SYNTHER_REF_TEXT")
+            .unwrap_or_else(|_| "参考音频的文字内容".to_string());
+        let out = synthesize_once(&dir, "你好，这是语音合成测试。", &ref_audio, &ref_text);
+        match out {
+            Ok(b64) => assert!(!b64.is_empty(), "合成应返回非空 base64 WAV"),
+            Err(e) => panic!("合成失败: {}", e),
+        }
+    }
+}

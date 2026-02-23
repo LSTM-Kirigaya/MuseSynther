@@ -49,8 +49,9 @@ function App() {
   const [lastWavBase64, setLastWavBase64] = useState<string | null>(null);
 
   const lastClickTimeRef = useRef<number>(0);
-  const clickTimeoutRef = useRef<number | null>(null);
   const isDraggingRef = useRef<boolean>(false);
+
+  const clearDragPending = useCallback(() => {}, []);
 
   useEffect(() => {
     const p = navigator.platform.toLowerCase();
@@ -60,42 +61,37 @@ function App() {
     else setPlatform("linux");
   }, []);
 
-  const handleTitleBarMouseDown = (e: React.MouseEvent) => {
-    const now = Date.now();
-    if (now - lastClickTimeRef.current < 300) {
-      if (clickTimeoutRef.current != null) {
-        clearTimeout(clickTimeoutRef.current);
-        clickTimeoutRef.current = null;
+  const handleTitleBarMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      if (e.button !== 0) return;
+      const now = Date.now();
+      if (now - lastClickTimeRef.current < 300) {
+        clearDragPending();
+        return;
       }
+      lastClickTimeRef.current = now;
+      try {
+        win.startDragging();
+      } catch (_) {}
+    },
+    [win, clearDragPending]
+  );
+
+  const handleTitleBarDoubleClick = useCallback(
+    async (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      isDraggingRef.current = false;
-      return;
-    }
-    lastClickTimeRef.current = now;
-    clickTimeoutRef.current = window.setTimeout(() => {
-      if (!isDraggingRef.current) {
-        win.startDragging();
-        isDraggingRef.current = true;
-      }
-    }, 200);
-  };
-
-  const handleTitleBarDoubleClick = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (clickTimeoutRef.current != null) {
-      clearTimeout(clickTimeoutRef.current);
-      clickTimeoutRef.current = null;
-    }
-    isDraggingRef.current = true;
-    try {
-      await win.toggleMaximize();
-    } catch (_) {}
-    setTimeout(() => {
-      isDraggingRef.current = false;
-    }, 100);
-  };
+      clearDragPending();
+      isDraggingRef.current = true;
+      try {
+        await win.toggleMaximize();
+      } catch (_) {}
+      setTimeout(() => {
+        isDraggingRef.current = false;
+      }, 100);
+    },
+    [win, clearDragPending]
+  );
 
   const checkModels = useCallback(async () => {
     setError(null);
@@ -175,10 +171,17 @@ function App() {
     height: 40,
     display: "flex",
     alignItems: "center",
-    borderBottom: "1px solid #4A4E58",
-    bgcolor: "#1A1D23",
+    borderBottom: "1px solid #6B7280",
+    bgcolor: "rgba(26, 29, 35, 0.92)",
+    backdropFilter: "blur(12px)",
+    WebkitBackdropFilter: "blur(12px)",
     userSelect: "none" as const,
     pl: platform === "macos" ? "64px" : 0,
+  };
+
+  const noDragSx = {
+    WebkitAppRegion: "no-drag" as const,
+    appRegion: "no-drag" as const,
   };
 
   return (
@@ -188,12 +191,12 @@ function App() {
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
-        bgcolor: "#1A1D23",
+        bgcolor: "transparent",
         color: "#E8E8E8",
       }}
     >
-      {/* 菜单栏：与 DiskRookie 同款 */}
-      <Box component="header" sx={headerSx}>
+      {/* 菜单栏：整栏可拖拽，按钮区域 no-drag */}
+      <Box component="header" sx={headerSx} data-tauri-drag-region>
         {/* macOS 窗口控制按钮 */}
         {platform === "macos" && (
           <Box
@@ -206,6 +209,7 @@ function App() {
               gap: 0.5,
               alignItems: "center",
               zIndex: 1000,
+              ...noDragSx,
             }}
           >
             <Box
@@ -253,7 +257,7 @@ function App() {
           </Box>
         )}
 
-        {/* 左侧：应用名（可拖拽） */}
+        {/* 左侧：应用名（可拖拽，双击放大） */}
         <Box
           data-tauri-drag-region
           onMouseDown={handleTitleBarMouseDown}
@@ -284,7 +288,7 @@ function App() {
           </Typography>
         </Box>
 
-        {/* 中间：标题占位 */}
+        {/* 中间：标题占位（可拖拽，双击放大） */}
         <Box
           data-tauri-drag-region
           onMouseDown={handleTitleBarMouseDown}
@@ -298,49 +302,49 @@ function App() {
             cursor: "default",
           }}
         >
-          <Typography variant="caption" color="#4A4E58">
+          <Typography variant="caption" color="#9CA3AF">
             语音合成测试
           </Typography>
         </Box>
 
         {/* 右侧：链接与设置 */}
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%", px: 0.5, gap: 0, borderRight: "1px solid #4A4E58", mr: 0.5 }}>
+        <Box sx={{ display: "flex", alignItems: "center", height: "100%", px: 0.5, gap: 0, borderRight: "1px solid #6B7280", mr: 0.5, ...noDragSx }}>
           <Tooltip title="GitHub 仓库" arrow>
             <IconButton
               size="small"
-              onClick={() => open("https://github.com")}
+              onClick={() => open("https://github.com/LSTM-Kirigaya/MuseSynther")}
               sx={{
                 width: 24,
                 height: 24,
-                color: "#4A4E58",
+                color: "#9CA3AF",
                 "&:hover": { bgcolor: "rgba(255,255,255,0.08)", color: "#E8E8E8" },
               }}
             >
               <GitHub sx={{ fontSize: 14 }} />
             </IconButton>
           </Tooltip>
-          <Tooltip title="反馈邮箱" arrow>
+          <Tooltip title="联系邮箱 zhelonghuang@qq.com" arrow>
             <IconButton
               size="small"
-              onClick={() => open("mailto:")}
+              onClick={() => open("mailto:zhelonghuang@qq.com")}
               sx={{
                 width: 24,
                 height: 24,
-                color: "#4A4E58",
+                color: "#9CA3AF",
                 "&:hover": { bgcolor: "rgba(255,255,255,0.08)", color: "#E8E8E8" },
               }}
             >
               <Email sx={{ fontSize: 14 }} />
             </IconButton>
           </Tooltip>
-          <Tooltip title="项目主页" arrow>
+          <Tooltip title="个人网站" arrow>
             <IconButton
               size="small"
-              onClick={() => open("https://github.com")}
+              onClick={() => open("https://kirigaya.cn/about")}
               sx={{
                 width: 24,
                 height: 24,
-                color: "#4A4E58",
+                color: "#9CA3AF",
                 "&:hover": { bgcolor: "rgba(255,255,255,0.08)", color: "#E8E8E8" },
               }}
             >
@@ -349,15 +353,15 @@ function App() {
           </Tooltip>
         </Box>
 
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%", px: 0.5, gap: 0.25 }}>
+        <Box sx={{ display: "flex", alignItems: "center", height: "100%", px: 0.5, gap: 0.25, ...noDragSx }}>
           <Tooltip title="设置" arrow>
             <IconButton
               size="small"
               sx={{
                 width: 28,
                 height: 28,
-                color: "#4A4E58",
-                "&:hover": { bgcolor: "rgba(255,255,255,0.08)" },
+                color: "#9CA3AF",
+                "&:hover": { bgcolor: "rgba(255,255,255,0.08)", color: "#E8E8E8" },
               }}
             >
               <Settings sx={{ fontSize: 16 }} />
@@ -365,57 +369,69 @@ function App() {
           </Tooltip>
         </Box>
 
-        {/* Windows/Linux 窗口控制 */}
+        {/* Windows/Linux 窗口控制：最小化 / 最大化 / 关闭 */}
         {platform !== "macos" && (
-          <Box sx={{ display: "flex", alignItems: "center", borderLeft: "1px solid #4A4E58" }}>
-            <IconButton
-              size="small"
-              onClick={() => win.minimize()}
-              title="最小化"
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 0,
-                color: "#4A4E58",
-                "&:hover": { bgcolor: "rgba(255,255,255,0.08)" },
-              }}
-            >
-              <Remove sx={{ fontSize: 16 }} />
-            </IconButton>
-            <IconButton
-              size="small"
-              onClick={() => win.toggleMaximize()}
-              title="最大化"
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 0,
-                color: "#4A4E58",
-                "&:hover": { bgcolor: "rgba(255,255,255,0.08)" },
-              }}
-            >
-              <CropSquare sx={{ fontSize: 16 }} />
-            </IconButton>
-            <IconButton
-              size="small"
-              onClick={() => win.close()}
-              title="关闭"
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 0,
-                color: "#4A4E58",
-                "&:hover": { bgcolor: "#e53935", color: "#fff" },
-              }}
-            >
-              <Close sx={{ fontSize: 16 }} />
-            </IconButton>
+          <Box sx={{ display: "flex", alignItems: "center", borderLeft: "1px solid #6B7280", ...noDragSx }}>
+            <Tooltip title="最小化" arrow>
+              <IconButton
+                size="small"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  win.minimize();
+                }}
+                sx={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 0,
+                  color: "#9CA3AF",
+                  "&:hover": { bgcolor: "rgba(255,255,255,0.08)", color: "#E8E8E8" },
+                }}
+              >
+                <Remove sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="最大化" arrow>
+              <IconButton
+                size="small"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  win.toggleMaximize();
+                }}
+                sx={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 0,
+                  color: "#9CA3AF",
+                  "&:hover": { bgcolor: "rgba(255,255,255,0.08)", color: "#E8E8E8" },
+                }}
+              >
+                <CropSquare sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="关闭" arrow>
+              <IconButton
+                size="small"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  win.close();
+                }}
+                sx={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 0,
+                  color: "#9CA3AF",
+                  "&:hover": { bgcolor: "#e53935", color: "#fff" },
+                }}
+              >
+                <Close sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
           </Box>
         )}
       </Box>
 
       {/* 主内容区 */}
-      <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
+      <Box sx={{ flex: 1, overflow: "auto", p: 3, bgcolor: "rgba(26, 29, 35, 0.72)" }}>
         {loading ? (
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 200 }}>
             <CircularProgress sx={{ color: "#00E5CC" }} />
@@ -438,11 +454,11 @@ function App() {
                 p: 2,
                 mb: 2,
                 bgcolor: "rgba(26, 29, 35, 0.9)",
-                border: "1px solid #4A4E58",
+                border: "1px solid #6B7280",
                 borderRadius: 1,
               }}
             >
-              <Typography variant="subtitle2" color="#4A4E58" gutterBottom>
+              <Typography variant="subtitle2" color="#9CA3AF" gutterBottom>
                 模型状态
               </Typography>
               {status?.ready ? (
@@ -474,7 +490,7 @@ function App() {
               sx={{
                 p: 2,
                 bgcolor: "rgba(26, 29, 35, 0.9)",
-                border: "1px solid #4A4E58",
+                border: "1px solid #6B7280",
                 borderRadius: 1,
               }}
             >
@@ -486,12 +502,12 @@ function App() {
                   variant="outlined"
                   size="small"
                   onClick={handleSelectRefAudio}
-                  sx={{ borderColor: "#4A4E58", color: "#E8E8E8", alignSelf: "flex-start" }}
+                  sx={{ borderColor: "#6B7280", color: "#E8E8E8", alignSelf: "flex-start" }}
                 >
                   选择参考音频 (WAV)
                 </Button>
                 {refAudioPath && (
-                  <Typography variant="caption" color="#4A4E58">
+                  <Typography variant="caption" color="#9CA3AF">
                     已选: {refAudioPath}
                   </Typography>
                 )}
@@ -506,9 +522,9 @@ function App() {
                   sx={{
                     "& .MuiOutlinedInput-root": {
                       color: "#E8E8E8",
-                      "& fieldset": { borderColor: "#4A4E58" },
+                      "& fieldset": { borderColor: "#6B7280" },
                     },
-                    "& .MuiInputLabel-root": { color: "#4A4E58" },
+                    "& .MuiInputLabel-root": { color: "#9CA3AF" },
                   }}
                 />
                 <TextField
@@ -522,9 +538,9 @@ function App() {
                   sx={{
                     "& .MuiOutlinedInput-root": {
                       color: "#E8E8E8",
-                      "& fieldset": { borderColor: "#4A4E58" },
+                      "& fieldset": { borderColor: "#6B7280" },
                     },
-                    "& .MuiInputLabel-root": { color: "#4A4E58" },
+                    "& .MuiInputLabel-root": { color: "#9CA3AF" },
                   }}
                 />
                 <Button
@@ -548,7 +564,7 @@ function App() {
                 </Button>
                 {wavDataUrl && (
                   <>
-                    <Divider sx={{ borderColor: "#4A4E58" }} />
+                    <Divider sx={{ borderColor: "#6B7280" }} />
                     <Typography variant="caption" color="#69F0AE">
                       试听
                     </Typography>

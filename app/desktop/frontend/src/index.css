@@ -7,10 +7,40 @@ body {
   font-family: "Roboto", "Noto Sans SC", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #1a1d23;
+  /* 透明背景以配合 Tauri 透明窗口，圆角外的区域透明 */
+  background: transparent;
   color: #e8e8e8;
+  overflow: hidden;
 }
 
 #root {
+  position: relative;
   min-height: 100vh;
+  /* 软件整体不透明；光圈在 ::before 层，由前景内容区半透明透出 */
+  background-color: #1a1d23;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* 背景光圈（青/蓝主色）+ 高斯模糊，与品牌图标色一致 */
+#root::before {
+  content: "";
+  position: absolute;
+  left: -50%;
+  top: -50%;
+  width: 200%;
+  height: 200%;
+  background:
+    radial-gradient(ellipse 70% 50% at 15% 20%, rgba(0, 229, 204, 0.28) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 60% at 85% 75%, rgba(0, 184, 229, 0.22) 0%, transparent 50%),
+    radial-gradient(ellipse 55% 70% at 50% 55%, rgba(0, 184, 229, 0.14) 0%, transparent 55%);
+  filter: blur(70px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+#root > * {
+  position: relative;
+  z-index: 1;
 }

@@ -1,0 +1,7 @@
+# 模型文件（体积较大，不纳入版本控制）
+models/
+*.onnx
+*.gguf
+
+# NPY 资产目录
+npy_assets/

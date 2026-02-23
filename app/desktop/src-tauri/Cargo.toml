@@ -22,3 +22,6 @@ base64 = "0.22"
 
 # 语音合成后端（与 MuseSynther 同级的 qwen3-tts-rust 项目，从 src-tauri 需四级上级到 project）
 qwen3-tts = { path = "../../../../qwen3-tts-rust" }
+
+[dev-dependencies]
+base64 = "0.22"

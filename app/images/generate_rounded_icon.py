@@ -128,8 +128,8 @@ def generate_icon_sizes(png_path, output_dir, sizes, radius_percent=20):
     return generated_files
 
 def main(radius=20, scale=1.0):
-    # 获取脚本所在目录（app/images），项目根为 app
-    script_dir = Path(__file__).parent
+    # 获取脚本所在目录（app/images），项目根为 app（使用绝对路径）
+    script_dir = Path(__file__).resolve().parent
     project_root = script_dir.parent
 
     # 输入文件：app/images/icon.png
@@ -186,7 +186,7 @@ if __name__ == "__main__":
 
     if args.apply:
         # 执行完整流程
-        script_dir = Path(__file__).parent
+        script_dir = Path(__file__).resolve().parent
         project_root = script_dir.parent
         input_png = script_dir / "icon.png"
         desktop_dir = project_root / "desktop"
@@ -197,11 +197,14 @@ if __name__ == "__main__":
 
         print("\n运行 Tauri icon 命令...")
         import subprocess
+        # Windows 上 npx 为 npx.cmd，需用 shell=True 或传入 .cmd
+        cmd = "npx tauri icon app-icon.png -o src-tauri/icons"
         result = subprocess.run(
-            ["npx", "tauri", "icon", "app-icon.png", "-o", "src-tauri/icons"],
-            cwd=desktop_dir,
+            cmd,
+            cwd=str(desktop_dir),
             capture_output=True,
-            text=True
+            text=True,
+            shell=True
         )
 
         if result.returncode == 0:

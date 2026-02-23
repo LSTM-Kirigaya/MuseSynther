@@ -1,12 +1,28 @@
 mod model_manager;
 mod tts_service;
 
-use model_manager::{check_models, download_all_models, ModelStatus};
+// 供集成测试或外部调用：模型目录解析、状态检查、单次合成
+pub use model_manager::{check_models, resolve_model_dir, ModelStatus};
+pub use tts_service::synthesize_once;
+
+use model_manager::download_all_models;
 use std::path::PathBuf;
 use tauri::Manager;
 
 /// 获取应用使用的模型目录（持久化）
+/// 优先使用环境变量 MUSE_SYNTHER_MODEL_DIR，其次仓库内 tts-models-setup/models，最后为 AppData
 fn get_model_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if let Ok(ref s) = std::env::var("MUSE_SYNTHER_MODEL_DIR") {
+        let p = PathBuf::from(s);
+        if p.exists() {
+            return Ok(p);
+        }
+    }
+    if let Some(setup_dir) = resolve_model_dir() {
+        if check_models(&setup_dir).ready {
+            return Ok(setup_dir);
+        }
+    }
     let base = app
         .path()
         .app_data_dir()

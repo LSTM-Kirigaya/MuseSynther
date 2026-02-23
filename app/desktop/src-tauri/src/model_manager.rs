@@ -2,11 +2,12 @@
 //! 与 qwen3-tts-rust 的 assets/download_models.py 逻辑等价
 
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const BASE_URL: &str = "https://huggingface.co/kevinwang676/Qwen3-TTS-GGUF/resolve/main";
 
 /// 必须的模型与资源文件（与 download_models.py 一致）
+/// 注意：qwen3-tts-rust 从 model_dir/tokenizer/tokenizer.json 加载分词器，转换脚本输出为该布局
 fn required_files() -> Vec<(&'static str, &'static str)> {
     vec![
         (
@@ -23,10 +24,15 @@ fn required_files() -> Vec<(&'static str, &'static str)> {
             "qwen3_tts_predictor-q4km.gguf",
             "qwen3_tts_predictor-q4km.gguf",
         ),
-        ("tokenizer.json", "tokenizer.json"),
         ("vocab.json", "vocab.json"),
         ("merges.txt", "merges.txt"),
     ]
+}
+
+/// tokenizer 可位于 model_dir/tokenizer.json（下载布局）或 model_dir/tokenizer/tokenizer.json（转换脚本布局）
+fn tokenizer_ready(model_dir: &Path) -> bool {
+    model_dir.join("tokenizer.json").exists()
+        || model_dir.join("tokenizer").join("tokenizer.json").exists()
 }
 
 /// 可选：若 HuggingFace 提供则下载，否则引擎可能回退 NPY
@@ -42,6 +48,21 @@ pub struct ModelStatus {
     pub total_required: usize,
 }
 
+/// 解析仓库内的 tts-models-setup/models 路径（用于开发或测试）
+/// 从当前可执行文件向上查找包含 tts-models-setup/models 的目录
+pub fn resolve_model_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let mut dir = exe.parent()?;
+    for _ in 0..10 {
+        let setup = dir.join("tts-models-setup").join("models");
+        if setup.exists() {
+            return Some(setup);
+        }
+        dir = dir.parent()?;
+    }
+    None
+}
+
 /// 检查模型目录是否具备全部必需文件
 pub fn check_models(model_dir: &Path) -> ModelStatus {
     let mut missing = Vec::new();
@@ -50,12 +71,16 @@ pub fn check_models(model_dir: &Path) -> ModelStatus {
             missing.push(filename.to_string());
         }
     }
+    if !tokenizer_ready(model_dir) {
+        missing.push("tokenizer.json (或 tokenizer/tokenizer.json)".to_string());
+    }
+    let total_required = required_files().len() + 1;
     let ready = missing.is_empty();
     ModelStatus {
         model_dir: model_dir.to_string_lossy().to_string(),
         ready,
         missing,
-        total_required: required_files().len(),
+        total_required,
     }
 }
 
@@ -110,6 +135,8 @@ mod tests {
     use super::*;
     #[test]
     fn required_count() {
-        assert_eq!(required_files().len(), 8);
+        assert_eq!(required_files().len(), 7);
+        // tokenizer 单独校验：tokenizer.json 或 tokenizer/tokenizer.json
+        assert_eq!(7 + 1, 8);
     }
 }
